@@ -6,7 +6,18 @@ const UI = {
   again:["Пройти ещё раз","Қайта өту","Try again"], words:["Карточки слов","Сөз карточкалары","Flashcards"],
   grammar:["Грамматика","Грамматика","Grammar"], flip:["Нажми, чтобы перевернуть","Аудару үшін бас","Tap to flip"],
   best:["Лучший результат","Үздік нәтиже","Best score"], none:["Пока нет результатов","Әзірге нәтиже жоқ","No results yet"],
-  reset:["Сбросить","Тазарту","Reset"], soon:["Другие языки — скоро","Басқа тілдер — жақында","More languages coming soon"]
+  reset:["Сбросить","Тазарту","Reset"], soon:["Другие языки — скоро","Басқа тілдер — жақында","More languages coming soon"],
+  signin:["Войти","Кіру","Sign in"], signup:["Создать аккаунт","Аккаунт құру","Create account"], logout:["Выйти","Шығу","Sign out"],
+  username:["Логин","Логин","Username"], password:["Пароль","Құпиясөз","Password"], password2:["Повторите пароль","Құпиясөзді қайталаңыз","Repeat password"],
+  haveAccount:["У меня уже есть аккаунт","Менің аккаунтым бар","I already have an account"], signedAs:["Вы вошли как","Сіз кірдіңіз:","Signed in as"],
+  local:["Аккаунт хранится только в этом браузере. Восстановить забытый пароль нельзя.","Аккаунт тек осы браузерде сақталады. Ұмытылған құпиясөзді қалпына келтіру мүмкін емес.","The account is stored only in this browser. A forgotten password cannot be recovered."],
+  errName:["Логин: 3–20 букв, цифр или _","Логин: 3–20 әріп, сан немесе _","Username: 3–20 letters, digits or _"],
+  errPass:["Пароль: минимум 6 символов","Құпиясөз: кемінде 6 таңба","Password: at least 6 characters"],
+  errMatch:["Пароли не совпадают","Құпиясөздер сәйкес емес","Passwords do not match"],
+  errTaken:["Такой логин уже есть","Мұндай логин бар","This username is taken"],
+  errWrong:["Неверный логин или пароль","Логин немесе құпиясөз қате","Wrong username or password"],
+  errStore:["Браузер не даёт сохранить данные","Браузер деректерді сақтауға рұқсат бермейді","The browser cannot save data"],
+  errCrypto:["Откройте сайт по https или как файл","Сайтты https арқылы немесе файл ретінде ашыңыз","Open the site over https or as a file"]
 };
 
 // Хранилище может быть недоступно (например, в приватном режиме)
@@ -14,7 +25,10 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 let lang = load("lgi-lang", 0);
-let scores = load("lgi-scores", {});
+// У гостя и у каждого аккаунта свой прогресс
+let user = currentUser();
+const scoresKey = () => user ? "lgi-scores:" + user : "lgi-scores";
+let scores = load(scoresKey(), {});
 const app = document.getElementById("app");
 const t = k => UI[k][lang];
 const tx = v => Array.isArray(v) ? v[lang] : v;
@@ -53,7 +67,7 @@ function quiz(set) {
   function step() {
     if (i === set.questions.length) {
       scores[set.id] = Math.max(scores[set.id] || 0, Math.round(right / i * 100));
-      save("lgi-scores", scores);
+      save(scoresKey(), scores);
       show(el("h1", {textContent:`${t("result")}: ${right} / ${i}`}),
         el("button", {className:"primary", textContent:t("again"), onclick:() => quiz(set)}));
       return;
@@ -94,7 +108,45 @@ function progress() {
       el("p", {textContent:`${t("best")}: ${scores[s.id]}%`}), el("progress", {max:100, value:scores[s.id]})));
   show(el("h1", {textContent:t("progress")}),
     ...(rows.length ? rows : [el("p", {textContent:t("none")})]),
-    el("button", {textContent:t("reset"), onclick:() => { scores = {}; save("lgi-scores", scores); progress(); }}));
+    el("button", {textContent:t("reset"), onclick:() => { scores = {}; save(scoresKey(), scores); progress(); }}));
+}
+
+function setUser(name) {
+  user = name;
+  save("lgi-user", name);
+  scores = load(scoresKey(), {});
+}
+
+function login(creating = false) {
+  if (user) {
+    show(el("h1", {textContent:`${t("signedAs")} ${user}`}),
+      el("button", {className:"primary", textContent:t("logout"), onclick:() => { setUser(null); route(); }}));
+    return;
+  }
+  const field = (label, type, autocomplete) => {
+    const input = el("input", {type, autocomplete, required:true});
+    return [input, el("label", {}, t(label), input)];
+  };
+  const [name, nameRow] = field("username", "text", "username");
+  const [pass, passRow] = field("password", "password", creating ? "new-password" : "current-password");
+  const [pass2, pass2Row] = field("password2", "password", "new-password");
+  const error = el("p", {className:"error", role:"alert"});
+  const submit = el("button", {className:"primary", textContent:t(creating ? "signup" : "signin")});
+  const form = el("form", {className:"card auth", onsubmit:async e => {
+    e.preventDefault();
+    if (creating && pass.value !== pass2.value) { error.textContent = t("errMatch"); return; }
+    submit.disabled = true;
+    const result = await (creating ? register : signIn)(name.value, pass.value);
+    // Пока проверяли пароль, пользователь мог уйти со страницы
+    if (!form.isConnected) return;
+    submit.disabled = false;
+    if (result.error) { error.textContent = t(result.error); return; }
+    setUser(result.name);
+    location.hash = "progress";
+  }}, nameRow, passRow, ...(creating ? [pass2Row] : []), error, submit);
+  show(el("h1", {textContent:t(creating ? "signup" : "signin")}), form,
+    el("button", {textContent:t(creating ? "haveAccount" : "signup"), onclick:() => login(!creating)}),
+    el("p", {textContent:t("local")}));
 }
 
 function route() {
@@ -102,9 +154,10 @@ function route() {
   document.documentElement.lang = ["ru","kk","en"][lang];
   document.querySelectorAll("[data-t]").forEach(a => a.textContent = t(a.dataset.t));
   document.querySelectorAll("[data-l]").forEach(b => b.classList.toggle("on", +b.dataset.l === lang));
+  document.getElementById("account").textContent = user || t("signin");
   const set = [...SUBJECTS, GRAMMAR_SET].find(s => s.id === id);
   if (page === "quiz" && set) quiz(set);
-  else ({ ent, english, words, progress }[page] || home)();
+  else ({ ent, english, words, progress, login:() => login() }[page] || home)();
 }
 
 // Смена языка начинает текущий тест заново

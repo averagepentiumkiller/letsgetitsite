@@ -19,3 +19,8 @@ button:disabled{cursor:default}
 .option.wrong{background:var(--bad);border-color:#d64545}
 .flash{width:100%;min-height:180px;font-size:30px;margin-bottom:12px}
 progress{width:100%}
+#account{color:var(--ink);font-weight:600}
+.auth{max-width:380px}
+.auth label{display:block;margin-bottom:12px}
+.auth input{display:block;width:100%;font:inherit;padding:9px 12px;border:2px solid #d5dbea;border-radius:10px}
+.error{color:#d64545}
