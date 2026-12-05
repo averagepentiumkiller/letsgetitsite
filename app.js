@@ -36,6 +36,18 @@ const UI = {
   testTitle:["Тест по словам", "Сөздер бойынша тест", "Word test"],
   mistakes:["Ошибки", "Қателер", "Mistakes"],
   toCards:["К карточкам", "Карточкаларға", "Back to cards"],
+  swipeHint:["Вправо: знаю, влево: не знаю. Нажми, чтобы перевернуть", "Оңға: білемін, солға: білмеймін. Аудару үшін бас", "Right: I know it, left: I don't. Tap to flip"],
+  know:["Знаю →", "Білемін →", "I know →"],
+  dontKnow:["← Не знаю", "← Білмеймін", "← I don't know"],
+  learnList:["Выучить", "Жаттау керек", "To learn"],
+  knownList:["Выучено", "Жатталды", "Learned"],
+  lists:["Мои списки", "Менің тізімдерім", "My lists"],
+  showWords:["Показать слова", "Сөздерді көрсету", "Show words"],
+  emptyDeck:["Здесь пока нет карточек", "Мұнда әзірге карточка жоқ", "No cards here yet"],
+  tests:["Тесты", "Тесттер", "Tests"],
+  testHint:["Выберите, по каким словам пройти тест", "Қай сөздер бойынша тест тапсыратыныңызды таңдаңыз", "Choose which words to be tested on"],
+  wordCount:["слов", "сөз", "words"],
+  close:["Закрыть","Жабу","Close"],
   signin:["Войти","Кіру","Sign in"], signup:["Создать аккаунт","Аккаунт құру","Create account"], logout:["Выйти","Шығу","Sign out"],
   username:["Логин","Логин","Username"], password:["Пароль","Құпиясөз","Password"], password2:["Повторите пароль","Құпиясөзді қайталаңыз","Repeat password"],
   haveAccount:["У меня уже есть аккаунт","Менің аккаунтым бар","I already have an account"], signedAs:["Вы вошли как","Сіз кірдіңіз:","Signed in as"],
@@ -86,6 +98,8 @@ const link = (href, cls, ...kids) => el("a", { href, className:cls }, ...kids);
 const show = (...nodes) => app.replaceChildren(...nodes);
 
 async function logout() {
+  clearTimeout(syncTimer);
+  await syncCards();
   await syncTime();
   await signOut();
   setUser(null);
@@ -127,6 +141,8 @@ function languages() {
 function english() {
   show(el("h1", {textContent:t("english")}), el("div", {className:"grid"},
     link("#words", "card", el("h3", {textContent:t("words")})),
+    link("#lists", "card", el("h3", {textContent:t("lists")})),
+    link("#tests", "card", el("h3", {textContent:t("tests")})),
     link("#quiz/grammar", "card", el("h3", {textContent:t("grammar")}))));
 }
 
@@ -170,53 +186,6 @@ function speak(text) {
 
 const LEVEL_SIZE = 500;
 const wordsKey = () => user ? "lgi-words:" + user : "lgi-words";
-
-function words() {
-  const levels = Math.ceil(WORD_BASE.length / LEVEL_SIZE);
-  // Запоминаем уровень и карточку в этом браузере
-  const place = load(wordsKey(), { level:0, at:{} });
-  let list, i, back = false;
-  const open = level => {
-    place.level = level;
-    list = WORD_BASE.slice(level * LEVEL_SIZE, (level + 1) * LEVEL_SIZE);
-    i = Math.min(place.at[level] || 0, list.length - 1);
-    back = false;
-    draw();
-  };
-  const move = step => { i = (i + step + list.length) % list.length; back = false; draw(); };
-  function draw() {
-    place.at[place.level] = i;
-    save(wordsKey(), place);
-    const [word, ipa, ru] = list[i];
-    // Казахский перевод есть только у слов из data.js
-    const kk = WORDS.find(w => w[0] === word)?.[2];
-    const translation = lang !== 0 && kk ? `${kk} / ${ru}` : ru;
-    const select = el("select", { onchange:e => open(+e.target.value) },
-      ...Array.from({ length:levels }, (_, n) => el("option", { value:n, textContent:`${t("level")} ${n + 1}` })));
-    select.value = place.level;
-    const canSpeak = "speechSynthesis" in window;
-    show(el("h2", {textContent:t("words")}), select,
-      el("p", {textContent:`${i + 1} / ${list.length}. ${t("flip")}`}),
-      el("button", {className:"card flash", onclick:() => { back = !back; draw(); }},
-        el("span", {textContent:back ? translation : word}),
-        ...(back ? [] : [el("small", {textContent:ipa})])),
-      el("div", {className:"actions"},
-        addButton(word, ipa, ru),
-        el("button", {textContent:t("prev"), onclick:() => move(-1)}),
-        canSpeak ? el("button", {textContent:t("listen"), onclick:() => speak(word)}) : el("span", {textContent:t("noVoice")}),
-        el("button", {className:"primary", textContent:t("next"), onclick:() => move(1)}),
-        el("button", {textContent:t("shuffle"), onclick:() => {
-          for (let n = list.length - 1; n > 0; n--) {
-            const m = Math.floor(Math.random() * (n + 1));
-            [list[n], list[m]] = [list[m], list[n]];
-          }
-          i = 0; back = false; draw();
-        }}),
-        el("button", {className:i === list.length - 1 ? "primary" : "", textContent:t("test"), onclick:() =>
-          wordTest(list.slice(0, i + 1).map(([w, , r]) => ({ word:w, ru:r })), words)})));
-  }
-  open(Math.min(place.level, levels - 1));
-}
 
 function setUser(name) {
   user = name;
@@ -269,7 +238,7 @@ function route() {
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.hash === location.hash || (!a.hash && !location.hash)));
   const set = [...SUBJECTS, GRAMMAR_SET].find(s => s.id === id);
   if (page === "quiz" && set) quiz(set);
-  else ({ ent, languages, english, words, my:mine, login:() => user ? home() : login() }[page] || home)();
+  else ({ ent, languages, english, words, my:mine, lists, tests, login:() => user ? home() : login() }[page] || home)();
 }
 
 // Смена языка начинает текущий тест заново

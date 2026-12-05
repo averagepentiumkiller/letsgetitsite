@@ -41,3 +41,13 @@ select{font:inherit;padding:8px 12px;border:2px solid #d5dbea;border-radius:10px
 .fields input{display:block;width:100%;font:inherit;padding:9px 12px;margin-bottom:10px;border:2px solid #d5dbea;border-radius:10px}
 .row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #d5dbea;overflow-wrap:anywhere}
 .row button{flex-shrink:0}
+.swipe{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.swipe.yes{background:var(--ok)}
+.swipe.no{background:var(--bad)}
+.actions button.yes{flex:1;background:var(--ok);border-color:#2e9e52}
+.actions button.no{flex:1;background:var(--bad);border-color:#d64545}
+.more{margin-top:12px}
+.pick{width:100%;text-align:left;border:0;border-top:5px solid var(--sun)}
+.pick:disabled{opacity:.5}
+details{margin-top:12px}
+main{overflow-x:clip}

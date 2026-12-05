@@ -3,7 +3,7 @@
 const cardsKey = () => user ? "lgi-cards:" + user : "lgi-cards";
 const cardId = word => "=" + word.trim().toLowerCase();
 const loadCards = () => load(cardsKey(), {});
-const myCards = () => Object.values(loadCards()).filter(c => !c.deleted).sort((a, b) => b.time - a.time);
+const myCards = () => Object.entries(loadCards()).filter(([id, c]) => id[0] === "=" && !c.deleted).map(([, c]) => c).sort((a, b) => b.time - a.time);
 const hasCard = word => { const c = loadCards()[cardId(word)]; return !!c && !c.deleted; };
 
 function putCard(card) {
@@ -90,26 +90,7 @@ function mine() {
   refresh();
 }
 
-function studyMine() {
-  const cards = myCards();
-  let i = 0, back = false;
-  const move = step => { i = (i + step + cards.length) % cards.length; back = false; draw(); };
-  function draw() {
-    const c = cards[i];
-    show(el("h2", {textContent:t("mine")}), el("p", {textContent:`${i + 1} / ${cards.length}. ${t("flip")}`}),
-      el("button", {className:"card flash", onclick:() => { back = !back; draw(); }},
-        el("span", {textContent:back ? c.ru : c.word}),
-        ...(back || !c.ipa ? [] : [el("small", {textContent:c.ipa})])),
-      el("div", {className:"actions"},
-        el("button", {textContent:t("prev"), onclick:() => move(-1)}),
-        ..."speechSynthesis" in window ? [el("button", {textContent:t("listen"), onclick:() => speak(c.word)})] : [],
-        el("button", {className:"primary", textContent:t("next"), onclick:() => move(1)}),
-        el("button", {textContent:t("toList"), onclick:mine}),
-        el("button", {className:i === cards.length - 1 ? "primary" : "", textContent:t("test"),
-          onclick:() => wordTest(cards, studyMine)})));
-  }
-  draw();
-}
+const studyMine = () => deck(t("mine"), myCards(), mine);
 
 // Тест: слово и четыре варианта перевода
 const TEST_SIZE = 20;
