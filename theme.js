@@ -1,7 +1,7 @@
 // Тема и цвет сайта. Это настройка устройства, поэтому хранится в браузере.
 // Подключается в <head>, чтобы страница не мигала при загрузке.
 const THEMES = ["system", "light", "dark"];
-const COLORS = ["blue", "pink", "purple", "green", "orange"];
+const COLORS = ["blue", "indigo", "purple", "pink", "red", "orange", "gold", "green", "teal", "sky", "brown", "gray"];
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 const look = { theme:"system", color:"blue" };
 try { Object.assign(look, JSON.parse(localStorage.getItem("lgi-look"))); } catch {}
