@@ -26,7 +26,12 @@ const UI = {
   notFound:["Ничего не найдено", "Ештеңе табылмады", "Nothing found"],
   toList:["К списку", "Тізімге", "Back to list"],
   synced:["Карточки сохраняются в вашем аккаунте.", "Карточкалар аккаунтыңызда сақталады.", "Cards are saved to your account."],
-  guestCards:["Без входа карточки сохраняются только в этом браузере.", "Кірмесеңіз, карточкалар тек осы браузерде сақталады.", "Without signing in, cards are saved only in this browser."],
+  guestCards:["Гостевой режим: карточки пропадут после закрытия или обновления страницы.","Қонақ режимі: бет жабылса немесе жаңартылса, карточкалар жоғалады.","Guest mode: cards are lost when you close or reload the page."],
+  languages:["Языки","Тілдер","Languages"],
+  main:["Главная","Басты бет","Home"], profile:["Профиль","Профиль","Profile"], guestName:["Гость","Қонақ","Guest"],
+  guestMode:["Гостевой режим без сохранения","Сақтаусыз қонақ режимі","Guest mode, nothing is saved"],
+  timeSpent:["Время на сайте","Сайтта өткізген уақыт","Time on the site"], hours:["ч","сағ","h"], minutes:["мин","мин","min"],
+  subjects:["Предметы и прогресс","Пәндер мен прогресс","Subjects and progress"],
   signin:["Войти","Кіру","Sign in"], signup:["Создать аккаунт","Аккаунт құру","Create account"], logout:["Выйти","Шығу","Sign out"],
   username:["Логин","Логин","Username"], password:["Пароль","Құпиясөз","Password"], password2:["Повторите пароль","Құпиясөзді қайталаңыз","Repeat password"],
   haveAccount:["У меня уже есть аккаунт","Менің аккаунтым бар","I already have an account"], signedAs:["Вы вошли как","Сіз кірдіңіз:","Signed in as"],
@@ -40,13 +45,27 @@ const UI = {
   errConfig:["Аккаунты пока не подключены","Аккаунттар әлі қосылмаған","Accounts are not connected yet"]
 };
 
-// Хранилище может быть недоступно (например, в приватном режиме)
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-
+// Хранилище может быть недоступно (например, в приватном режиме).
+// Данные гостя живут только в памяти и пропадают после перезагрузки.
+let guestData = {};
+const guestOnly = k => /^lgi-(scores|cards|words|time)$/.test(k) && !user;
+const load = (k, d) => {
+  if (guestOnly(k)) return guestData[k] ?? d;
+  try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; }
+};
+const save = (k, v) => {
+  if (guestOnly(k)) { guestData[k] = v; return; }
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+};
 let lang = load("lgi-lang", 0);
-// У гостя и у каждого аккаунта свой прогресс
+// У каждого аккаунта свой прогресс
 let user = currentUser();
+let guest = false;
+try { guest = !user && sessionStorage.getItem("lgi-guest") === "1"; } catch {}
+function setGuest(on) {
+  guest = on;
+  try { sessionStorage.setItem("lgi-guest", on ? "1" : "0"); } catch {}
+}
 const scoresKey = () => user ? "lgi-scores:" + user : "lgi-scores";
 let scores = load(scoresKey(), {});
 const app = document.getElementById("app");
@@ -62,11 +81,30 @@ function el(tag, props = {}, ...kids) {
 const link = (href, cls, ...kids) => el("a", { href, className:cls }, ...kids);
 const show = (...nodes) => app.replaceChildren(...nodes);
 
+async function logout() {
+  await syncTime();
+  await signOut();
+  setUser(null);
+  goHome();
+}
+const goHome = () => { if (location.hash.length > 1) location.hash = ""; else route(); };
+
 function home() {
-  show(el("h1", {textContent:t("hero")}), el("p", {textContent:t("sub")}),
+  const minutes = Math.floor(totalSeconds() / 60);
+  const rows = [...SUBJECTS, GRAMMAR_SET].map(s => link("#quiz/" + s.id, "card",
+    el("b", {textContent:tx(s.name)}),
+    el("p", {textContent:s.id in scores ? `${t("best")}: ${scores[s.id]}%` : t("none")}),
+    el("progress", {max:100, value:scores[s.id] || 0})));
+  show(el("h1", {textContent:t("main")}), el("p", {textContent:t("sub")}),
     el("div", {className:"grid"},
-      link("#ent", "card", el("h2", {textContent:t("ent")})),
-      link("#english", "card", el("h2", {textContent:t("english")}))));
+      el("div", {className:"card"}, el("h3", {textContent:t("profile")}),
+        el("p", {textContent:user || t("guestName")}),
+        el("button", {textContent:t(user ? "logout" : "signin"), onclick:user ? logout : () => { location.hash = "login"; }})),
+      el("div", {className:"card"}, el("h3", {textContent:t("timeSpent")}),
+        el("p", {className:"big", id:"time", textContent:formatTime(minutes)})),
+      link("#my", "card", el("h3", {textContent:t("mine")}), el("p", {className:"big", textContent:String(myCards().length)}))),
+    el("h2", {textContent:t("subjects")}), el("div", {className:"grid"}, ...rows),
+    el("button", {textContent:t("reset"), onclick:() => { scores = {}; save(scoresKey(), scores); syncScores(true); home(); }}));
 }
 
 function ent() {
@@ -75,12 +113,17 @@ function ent() {
       el("h3", {textContent:tx(s.name)}), el("p", {textContent:s.questions.length + " " + t("questions")})))));
 }
 
+// Новые языки добавляются сюда карточками
+function languages() {
+  show(el("h1", {textContent:t("languages")}), el("div", {className:"grid"},
+    link("#english", "card", el("h3", {textContent:t("english")}))),
+    el("p", {textContent:t("soon")}));
+}
+
 function english() {
   show(el("h1", {textContent:t("english")}), el("div", {className:"grid"},
     link("#words", "card", el("h3", {textContent:t("words")})),
-    link("#my", "card", el("h3", {textContent:t("mine")})),
-    link("#quiz/grammar", "card", el("h3", {textContent:t("grammar")}))),
-    el("p", {textContent:t("soon")}));
+    link("#quiz/grammar", "card", el("h3", {textContent:t("grammar")}))));
 }
 
 function quiz(set) {
@@ -122,11 +165,12 @@ function speak(text) {
 }
 
 const LEVEL_SIZE = 500;
+const wordsKey = () => user ? "lgi-words:" + user : "lgi-words";
 
 function words() {
   const levels = Math.ceil(WORD_BASE.length / LEVEL_SIZE);
   // Запоминаем уровень и карточку в этом браузере
-  const place = load("lgi-words", { level:0, at:{} });
+  const place = load(wordsKey(), { level:0, at:{} });
   let list, i, back = false;
   const open = level => {
     place.level = level;
@@ -138,7 +182,7 @@ function words() {
   const move = step => { i = (i + step + list.length) % list.length; back = false; draw(); };
   function draw() {
     place.at[place.level] = i;
-    save("lgi-words", place);
+    save(wordsKey(), place);
     const [word, ipa, ru] = list[i];
     // Казахский перевод есть только у слов из data.js
     const kk = WORDS.find(w => w[0] === word)?.[2];
@@ -168,27 +212,15 @@ function words() {
   open(Math.min(place.level, levels - 1));
 }
 
-function progress() {
-  const rows = [...SUBJECTS, GRAMMAR_SET].filter(s => s.id in scores).map(s =>
-    el("div", {className:"card"}, el("b", {textContent:tx(s.name)}),
-      el("p", {textContent:`${t("best")}: ${scores[s.id]}%`}), el("progress", {max:100, value:scores[s.id]})));
-  show(el("h1", {textContent:t("progress")}),
-    ...(rows.length ? rows : [el("p", {textContent:t("none")})]),
-    el("button", {textContent:t("reset"), onclick:() => { scores = {}; save(scoresKey(), scores); syncScores(true); progress(); }}));
-}
-
 function setUser(name) {
   user = name;
+  guestData = {};
+  setGuest(false);
   save("lgi-user", name);
   scores = load(scoresKey(), {});
 }
 
 function login(creating = false) {
-  if (user) {
-    show(el("h1", {textContent:`${t("signedAs")} ${user}`}),
-      el("button", {className:"primary", textContent:t("logout"), onclick:async () => { await signOut(); setUser(null); route(); }}));
-    return;
-  }
   const field = (label, type, autocomplete) => {
     const input = el("input", {type, autocomplete, required:true});
     return [input, el("label", {}, t(label), input)];
@@ -208,13 +240,13 @@ function login(creating = false) {
     submit.disabled = false;
     if (result.error) { error.textContent = t(result.error); return; }
     setUser(result.name);
-    await syncScores();
-  await syncCards();
-    location.hash = "progress";
+    await syncAll();
+    goHome();
   }}, nameRow, passRow, ...(creating ? [pass2Row] : []), error, submit);
   show(el("h1", {textContent:t(creating ? "signup" : "signin")}), form,
     el("button", {textContent:t(creating ? "haveAccount" : "signup"), onclick:() => login(!creating)}),
-    el("p", {textContent:t("local")}));
+    el("p", {textContent:t("local")}),
+    el("button", {className:"guest", textContent:t("guestMode"), onclick:() => { setGuest(true); goHome(); }}));
 }
 
 function route() {
@@ -223,9 +255,15 @@ function route() {
   document.querySelectorAll("[data-t]").forEach(a => a.textContent = t(a.dataset.t));
   document.querySelectorAll("[data-l]").forEach(b => b.classList.toggle("on", +b.dataset.l === lang));
   document.getElementById("account").textContent = user || t("signin");
+  document.getElementById("account").href = user ? "#" : "#login";
+  // Пока не вошли и не выбрали гостевой режим, видна только страница входа
+  const gate = !user && !guest;
+  document.body.classList.toggle("gate", gate);
+  if (gate) { login(); return; }
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.hash === location.hash || (!a.hash && !location.hash)));
   const set = [...SUBJECTS, GRAMMAR_SET].find(s => s.id === id);
   if (page === "quiz" && set) quiz(set);
-  else ({ ent, english, words, progress, my:mine, login:() => login() }[page] || home)();
+  else ({ ent, languages, english, words, my:mine, login:() => user ? home() : login() }[page] || home)();
 }
 
 // Смена языка начинает текущий тест заново
@@ -236,14 +274,14 @@ document.getElementById("langs").onclick = e => {
 window.onhashchange = route;
 route();
 
-// Проверяем сохранённый вход и подтягиваем прогресс с других устройств
+// Проверяем сохранённый вход и подтягиваем данные с других устройств
 (async () => {
   const name = await sessionUser();
   if (name === undefined) return;
-  if (name !== user) setUser(name);
-  await syncScores();
-  await syncCards();
+  const changed = name !== user;
+  // Гостя без сессии не трогаем, иначе пропадёт гостевой режим
+  if (changed && (name || user)) setUser(name);
+  await syncAll();
   // Не перерисовываем тест или форму, чтобы не сбить ввод
-  if (!/^#(quiz|words|login|my)/.test(location.hash)) route();
-  else document.getElementById("account").textContent = user || t("signin");
+  if (changed || (user && !location.hash.slice(1))) route();
 })();

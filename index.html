@@ -9,21 +9,25 @@
 <body>
 <header>
   <a href="#" class="logo">lets<span>get</span>it</a>
-  <nav>
-    <a href="#ent" data-t="ent"></a>
-    <a href="#english" data-t="english"></a>
-    <a href="#progress" data-t="progress"></a>
-  </nav>
-  <a href="#login" id="account"></a>
+  <a href="#" id="account"></a>
   <div id="langs"><button data-l="0">РУС</button><button data-l="1">ҚАЗ</button><button data-l="2">ENG</button></div>
 </header>
-<main id="app"></main>
+<div class="layout">
+  <nav>
+    <a href="#" data-t="main"></a>
+    <a href="#ent" data-t="ent"></a>
+    <a href="#languages" data-t="languages"></a>
+    <a href="#my" data-t="mine"></a>
+  </nav>
+  <main id="app"></main>
+</div>
 <script src="data.js"></script>
 <script src="words.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script src="cards.js"></script>
+<script src="time.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -12,3 +12,6 @@ create policy "own progress" on public.progress
 
 -- Мои карточки
 alter table public.progress add column if not exists cards jsonb not null default '{}'::jsonb;
+
+-- Время на сайте
+alter table public.progress add column if not exists time jsonb not null default '{}'::jsonb;
