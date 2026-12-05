@@ -1,37 +1,60 @@
-// Локальные аккаунты: всё хранится в localStorage этого браузера.
-// Пароль не сохраняется, только его хеш PBKDF2 со случайной солью.
-const getUsers = () => load("lgi-users", []);
-const findUser = name => getUsers().find(u => u.name.toLowerCase() === name.trim().toLowerCase());
-const currentUser = () => findUser(String(load("lgi-user", "") || ""))?.name ?? null;
-const toHex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+// Общие аккаунты через Supabase. Пароли проверяет и хранит (в виде хешей) Supabase.
+const db = SUPABASE_URL && SUPABASE_KEY && window.supabase
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+// Supabase требует email, поэтому составляем технический адрес из логина
+const toEmail = name => name + "@users.letsgetit.local";
+const toName = account => account.email.split("@")[0];
+const currentUser = () => db ? load("lgi-user", null) : null;
+const unavailable = () => ({ error:SUPABASE_URL ? "errNet" : "errConfig" });
 
-async function hashPassword(password, salt) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  return toHex(await crypto.subtle.deriveBits(
-    { name:"PBKDF2", hash:"SHA-256", salt:new TextEncoder().encode(salt), iterations:200000 }, key, 256));
+async function authenticate(method, name, password) {
+  if (!db) return unavailable();
+  name = name.trim().toLowerCase();
+  try {
+    const { data, error } = await db.auth[method]({ email:toEmail(name), password });
+    if (error) {
+      if (error.code === "user_already_exists") return { error:"errTaken" };
+      if (error.code === "invalid_credentials") return { error:"errWrong" };
+      if (error.code === "weak_password") return { error:"errPass" };
+      return { error:"errNet" };
+    }
+    // Без session значит, что в Supabase не выключен Confirm email
+    return data.session ? { name } : { error:"errNet" };
+  } catch { return { error:"errNet" }; }
 }
 
 async function register(name, password) {
-  name = name.trim();
-  if (!/^[\p{L}\p{N}_]{3,20}$/u.test(name)) return { error:"errName" };
+  if (!/^[a-z0-9_]{3,20}$/i.test(name.trim())) return { error:"errName" };
   if (password.length < 6) return { error:"errPass" };
-  if (!globalThis.crypto?.subtle) return { error:"errCrypto" };
-  if (findUser(name)) return { error:"errTaken" };
-  const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
-  const hash = await hashPassword(password, salt);
-  if (findUser(name)) return { error:"errTaken" };
-  const first = getUsers().length === 0;
-  save("lgi-users", [...getUsers(), { name, salt, hash }]);
-  if (!findUser(name)) return { error:"errStore" };
-  // Прогресс, набранный до появления аккаунтов, достаётся первому из них
-  if (first) save("lgi-scores:" + name, load("lgi-scores", {}));
-  if (first) save("lgi-scores", {});
-  return { name };
+  return authenticate("signUp", name, password);
+}
+const signIn = (name, password) => authenticate("signInWithPassword", name, password);
+const signOut = async () => { await db?.auth.signOut({ scope:"local" }); };
+
+// null: не вошли; undefined: проверить не удалось
+async function sessionUser() {
+  if (!db) return undefined;
+  const { data, error } = await db.auth.getSession();
+  if (error) return undefined;
+  return data.session ? toName(data.session.user) : null;
 }
 
-async function signIn(name, password) {
-  if (!globalThis.crypto?.subtle) return { error:"errCrypto" };
-  const found = findUser(name);
-  if (!found || await hashPassword(password, found.salt) !== found.hash) return { error:"errWrong" };
-  return { name:found.name };
+// Объединяет прогресс: по каждому предмету остаётся лучший результат.
+// reset = true заменяет прогресс на сервере (кнопка «Сбросить»).
+async function syncScores(reset = false) {
+  const name = user;
+  if (!db || !name) return;
+  try {
+    const { data } = await db.auth.getSession();
+    const account = data.session?.user;
+    if (!account || toName(account) !== name) return;
+    if (!reset) {
+      const remote = await db.from("progress").select("scores").eq("user_id", account.id).maybeSingle();
+      if (remote.error || user !== name) return;
+      for (const [id, value] of Object.entries(remote.data?.scores ?? {}))
+        scores[id] = Math.max(scores[id] || 0, value);
+      save(scoresKey(), scores);
+    }
+    await db.from("progress").upsert({ user_id:account.id, scores });
+  } catch {} // Нет сети: прогресс остаётся в браузере до следующего раза
 }

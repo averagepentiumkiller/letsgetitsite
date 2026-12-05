@@ -10,14 +10,14 @@ const UI = {
   signin:["Войти","Кіру","Sign in"], signup:["Создать аккаунт","Аккаунт құру","Create account"], logout:["Выйти","Шығу","Sign out"],
   username:["Логин","Логин","Username"], password:["Пароль","Құпиясөз","Password"], password2:["Повторите пароль","Құпиясөзді қайталаңыз","Repeat password"],
   haveAccount:["У меня уже есть аккаунт","Менің аккаунтым бар","I already have an account"], signedAs:["Вы вошли как","Сіз кірдіңіз:","Signed in as"],
-  local:["Аккаунт хранится только в этом браузере. Восстановить забытый пароль нельзя.","Аккаунт тек осы браузерде сақталады. Ұмытылған құпиясөзді қалпына келтіру мүмкін емес.","The account is stored only in this browser. A forgotten password cannot be recovered."],
-  errName:["Логин: 3–20 букв, цифр или _","Логин: 3–20 әріп, сан немесе _","Username: 3–20 letters, digits or _"],
+  local:["Входите с любого устройства. Восстановить забытый пароль самостоятельно нельзя.","Кез келген құрылғыдан кіріңіз. Ұмытылған құпиясөзді өзіңіз қалпына келтіре алмайсыз.","Sign in from any device. You cannot recover a forgotten password yourself."],
+  errName:["Логин: 3–20 латинских букв, цифр или _","Логин: 3–20 латын әрпі, сан немесе _","Username: 3–20 Latin letters, digits or _"],
   errPass:["Пароль: минимум 6 символов","Құпиясөз: кемінде 6 таңба","Password: at least 6 characters"],
   errMatch:["Пароли не совпадают","Құпиясөздер сәйкес емес","Passwords do not match"],
   errTaken:["Такой логин уже есть","Мұндай логин бар","This username is taken"],
   errWrong:["Неверный логин или пароль","Логин немесе құпиясөз қате","Wrong username or password"],
-  errStore:["Браузер не даёт сохранить данные","Браузер деректерді сақтауға рұқсат бермейді","The browser cannot save data"],
-  errCrypto:["Откройте сайт по https или как файл","Сайтты https арқылы немесе файл ретінде ашыңыз","Open the site over https or as a file"]
+  errNet:["Не получилось. Проверьте интернет и попробуйте позже","Болмады. Интернетті тексеріп, кейінірек қайталаңыз","Something went wrong. Check your connection and try later"],
+  errConfig:["Аккаунты пока не подключены","Аккаунттар әлі қосылмаған","Accounts are not connected yet"]
 };
 
 // Хранилище может быть недоступно (например, в приватном режиме)
@@ -68,6 +68,7 @@ function quiz(set) {
     if (i === set.questions.length) {
       scores[set.id] = Math.max(scores[set.id] || 0, Math.round(right / i * 100));
       save(scoresKey(), scores);
+      syncScores();
       show(el("h1", {textContent:`${t("result")}: ${right} / ${i}`}),
         el("button", {className:"primary", textContent:t("again"), onclick:() => quiz(set)}));
       return;
@@ -108,7 +109,7 @@ function progress() {
       el("p", {textContent:`${t("best")}: ${scores[s.id]}%`}), el("progress", {max:100, value:scores[s.id]})));
   show(el("h1", {textContent:t("progress")}),
     ...(rows.length ? rows : [el("p", {textContent:t("none")})]),
-    el("button", {textContent:t("reset"), onclick:() => { scores = {}; save(scoresKey(), scores); progress(); }}));
+    el("button", {textContent:t("reset"), onclick:() => { scores = {}; save(scoresKey(), scores); syncScores(true); progress(); }}));
 }
 
 function setUser(name) {
@@ -120,7 +121,7 @@ function setUser(name) {
 function login(creating = false) {
   if (user) {
     show(el("h1", {textContent:`${t("signedAs")} ${user}`}),
-      el("button", {className:"primary", textContent:t("logout"), onclick:() => { setUser(null); route(); }}));
+      el("button", {className:"primary", textContent:t("logout"), onclick:async () => { await signOut(); setUser(null); route(); }}));
     return;
   }
   const field = (label, type, autocomplete) => {
@@ -142,6 +143,7 @@ function login(creating = false) {
     submit.disabled = false;
     if (result.error) { error.textContent = t(result.error); return; }
     setUser(result.name);
+    await syncScores();
     location.hash = "progress";
   }}, nameRow, passRow, ...(creating ? [pass2Row] : []), error, submit);
   show(el("h1", {textContent:t(creating ? "signup" : "signin")}), form,
@@ -167,3 +169,14 @@ document.getElementById("langs").onclick = e => {
 };
 window.onhashchange = route;
 route();
+
+// Проверяем сохранённый вход и подтягиваем прогресс с других устройств
+(async () => {
+  const name = await sessionUser();
+  if (name === undefined) return;
+  if (name !== user) setUser(name);
+  await syncScores();
+  // Не перерисовываем тест или форму, чтобы не сбить ввод
+  if (!/^#(quiz|words|login)/.test(location.hash)) route();
+  else document.getElementById("account").textContent = user || t("signin");
+})();
