@@ -48,13 +48,14 @@ function mine() {
   const message = el("p", {role:"status"});
   const list = el("div"), found = el("div"), count = el("h2");
   const study = el("button", {className:"primary", textContent:t("study"), onclick:() => studyMine()});
+  const test = el("button", {textContent:t("test"), onclick:() => wordTest(myCards(), mine)});
   const row = (c, ...buttons) => el("div", {className:"row"},
     el("div", {}, el("b", {textContent:c.word}), ` ${c.ipa || ""}`, el("div", {textContent:c.ru})), ...buttons);
 
   function refresh() {
     const cards = myCards();
     count.textContent = `${t("mine")}: ${cards.length}`;
-    study.disabled = !cards.length;
+    study.disabled = test.disabled = !cards.length;
     list.replaceChildren(...cards.map(c => row(c,
       el("button", {textContent:t("remove"), onclick:() => { removeCard(c); refresh(); search.oninput(); }}))));
   }
@@ -82,7 +83,8 @@ function mine() {
   };
 
   show(el("h1", {textContent:t("mine")}),
-    el("p", {textContent:t(user ? "synced" : "guestCards")}), study, form,
+    el("p", {textContent:t(user ? "synced" : "guestCards")}),
+    el("div", {className:"actions"}, study, test), form,
     el("div", {className:"card fields"}, el("h3", {textContent:t("fromBase")}), search, found),
     count, list);
   refresh();
@@ -102,7 +104,67 @@ function studyMine() {
         el("button", {textContent:t("prev"), onclick:() => move(-1)}),
         ..."speechSynthesis" in window ? [el("button", {textContent:t("listen"), onclick:() => speak(c.word)})] : [],
         el("button", {className:"primary", textContent:t("next"), onclick:() => move(1)}),
-        el("button", {textContent:t("toList"), onclick:mine})));
+        el("button", {textContent:t("toList"), onclick:mine}),
+        el("button", {className:i === cards.length - 1 ? "primary" : "", textContent:t("test"),
+          onclick:() => wordTest(cards, studyMine)})));
   }
   draw();
+}
+
+// Тест: слово и четыре варианта перевода
+const TEST_SIZE = 20;
+const mix = list => {
+  const copy = [...list];
+  for (let n = copy.length - 1; n > 0; n--) {
+    const m = Math.floor(Math.random() * (n + 1));
+    [copy[n], copy[m]] = [copy[m], copy[n]];
+  }
+  return copy;
+};
+
+// Неправильные варианты не должны совпадать по смыслу с правильным и между собой
+function options(card, pool) {
+  const used = new Set();
+  const take = ru => {
+    const parts = ru.toLowerCase().split(/[,;]/).map(p => p.trim());
+    if (parts.some(p => used.has(p))) return false;
+    parts.forEach(p => used.add(p));
+    return true;
+  };
+  take(card.ru);
+  const wrong = [];
+  // Сначала из тех же карточек, а если их мало, из базы
+  for (const other of [...mix(pool), ...mix(WORD_BASE.slice(0, 500)).map(([, , ru]) => ({ ru }))]) {
+    if (wrong.length === 3) break;
+    if (take(other.ru)) wrong.push(other.ru);
+  }
+  return mix([card.ru, ...wrong]);
+}
+
+function wordTest(cards, exit) {
+  const questions = mix(cards).slice(0, TEST_SIZE);
+  const missed = [];
+  let i = 0;
+  function step() {
+    if (i === questions.length) {
+      show(el("h1", {textContent:`${t("result")}: ${i - missed.length} / ${i}`}),
+        ...(missed.length ? [el("h3", {textContent:t("mistakes")}),
+          ...missed.map(c => el("div", {className:"row"}, el("b", {textContent:c.word}), el("span", {textContent:c.ru})))] : []),
+        el("div", {className:"actions"},
+          el("button", {className:"primary", textContent:t("again"), onclick:() => wordTest(cards, exit)}),
+          el("button", {textContent:t("toCards"), onclick:() => exit()})));
+      return;
+    }
+    const card = questions[i];
+    const next = el("button", {className:"primary", textContent:t("next"), hidden:true, onclick:() => { i++; step(); }});
+    const buttons = options(card, cards).map(ru => el("button", {className:"option", textContent:ru, onclick:e => {
+      buttons.forEach(b => { b.disabled = true; if (b.textContent === card.ru) b.classList.add("right"); });
+      if (ru !== card.ru) { e.target.classList.add("wrong"); missed.push(card); }
+      next.hidden = false;
+    }}));
+    show(el("h2", {textContent:t("testTitle")}), el("p", {textContent:`${i + 1} / ${questions.length}`}),
+      el("div", {className:"card"}, el("h3", {textContent:card.word}), ...buttons, next),
+      el("button", {textContent:t("toCards"), onclick:() => exit()}));
+  }
+  step();
 }

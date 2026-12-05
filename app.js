@@ -32,6 +32,10 @@ const UI = {
   guestMode:["Гостевой режим без сохранения","Сақтаусыз қонақ режимі","Guest mode, nothing is saved"],
   timeSpent:["Время на сайте","Сайтта өткізген уақыт","Time on the site"], hours:["ч","сағ","h"], minutes:["мин","мин","min"],
   subjects:["Предметы и прогресс","Пәндер мен прогресс","Subjects and progress"],
+  test:["Пройти тест", "Тест тапсыру", "Take a test"],
+  testTitle:["Тест по словам", "Сөздер бойынша тест", "Word test"],
+  mistakes:["Ошибки", "Қателер", "Mistakes"],
+  toCards:["К карточкам", "Карточкаларға", "Back to cards"],
   signin:["Войти","Кіру","Sign in"], signup:["Создать аккаунт","Аккаунт құру","Create account"], logout:["Выйти","Шығу","Sign out"],
   username:["Логин","Логин","Username"], password:["Пароль","Құпиясөз","Password"], password2:["Повторите пароль","Құпиясөзді қайталаңыз","Repeat password"],
   haveAccount:["У меня уже есть аккаунт","Менің аккаунтым бар","I already have an account"], signedAs:["Вы вошли как","Сіз кірдіңіз:","Signed in as"],
@@ -207,7 +211,9 @@ function words() {
             [list[n], list[m]] = [list[m], list[n]];
           }
           i = 0; back = false; draw();
-        }})));
+        }}),
+        el("button", {className:i === list.length - 1 ? "primary" : "", textContent:t("test"), onclick:() =>
+          wordTest(list.slice(0, i + 1).map(([w, , r]) => ({ word:w, ru:r })), words)})));
   }
   open(Math.min(place.level, levels - 1));
 }
