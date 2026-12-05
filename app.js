@@ -79,6 +79,10 @@ const UI = {
   noTheory:["Материал скоро появится", "Материал жақында қосылады", "Material is coming soon"],
   vocabulary:["Слова и карточки", "Сөздер мен карточкалар", "Words and flashcards"],
   wordTests:["Тесты по словам", "Сөздер бойынша тесттер", "Word tests"],
+  support:["Поддержка", "Қолдау", "Support"],
+  contactSoon:["Скоро добавим", "Жақында қосамыз", "Coming soon"],
+  supportText:["Если у вас есть предложения или замечания, возникли вопросы или трудности, свяжитесь с нами.", "Ұсыныстарыңыз не ескертулеріңіз болса, сұрақ немесе қиындық туындаса, бізге хабарласыңыз.", "If you have suggestions or comments, questions or difficulties, please contact us."],
+  footerText:["Подготовка к ЕНТ и изучение языков","ҰБТ-ға дайындық және тіл үйрену","ENT preparation and language learning"],
   signin:["Войти","Кіру","Sign in"], signup:["Создать аккаунт","Аккаунт құру","Create account"], logout:["Выйти","Шығу","Sign out"],
   username:["Логин","Логин","Username"], password:["Пароль","Құпиясөз","Password"], password2:["Повторите пароль","Құпиясөзді қайталаңыз","Repeat password"],
   haveAccount:["У меня уже есть аккаунт","Менің аккаунтым бар","I already have an account"], signedAs:["Вы вошли как","Сіз кірдіңіз:","Signed in as"],
@@ -276,7 +280,14 @@ function route() {
   // Пока не вошли и не выбрали гостевой режим, видна только страница входа
   const gate = !user && !guest;
   document.body.classList.toggle("gate", gate);
-  if (gate) { document.getElementById("back").hidden = true; login(); return; }
+  if (gate) {
+    const crumb = document.getElementById("back");
+    crumb.hidden = page !== "support";
+    crumb.href = "#";
+    crumb.textContent = "← " + t("signin");
+    if (page === "support") support(); else login();
+    return;
+  }
   // Внутренние страницы подсвечивают свой раздел и получают ссылку назад
   const inEnglish = ["words", "my", "lists", "tests"].includes(page) || id === "grammar" || id === "english";
   const known = Object.hasOwn(THEORY, id ?? "");
@@ -291,7 +302,7 @@ function route() {
   if (page === "quiz" && set) quiz(set);
   else if (page === "subject" && known && id !== "english") subject(id);
   else if (page === "theory" && known) theory(id);
-  else ({ ent, languages, english, words, my:mine, lists, tests, settings, login:() => user ? home() : login() }[page] || home)();
+  else ({ ent, languages, english, words, my:mine, lists, tests, settings, support, login:() => user ? home() : login() }[page] || home)();
 }
 
 // Смена языка начинает текущий тест заново
