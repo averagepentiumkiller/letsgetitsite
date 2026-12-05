@@ -48,6 +48,17 @@ const UI = {
   testHint:["Выберите, по каким словам пройти тест", "Қай сөздер бойынша тест тапсыратыныңызды таңдаңыз", "Choose which words to be tested on"],
   wordCount:["слов", "сөз", "words"],
   close:["Закрыть","Жабу","Close"],
+  settings:["Настройки", "Баптаулар", "Settings"],
+  theme:["Тема", "Тақырып", "Theme"],
+  color:["Цвет сайта", "Сайт түсі", "Site colour"],
+  system:["Как на устройстве", "Құрылғыдағыдай", "Same as device"],
+  light:["Дневная", "Күндізгі", "Light"],
+  dark:["Ночная", "Түнгі", "Dark"],
+  blue:["Синий", "Көк", "Blue"],
+  pink:["Розовый", "Қызғылт", "Pink"],
+  purple:["Фиолетовый", "Күлгін", "Purple"],
+  green:["Зелёный", "Жасыл", "Green"],
+  orange:["Оранжевый", "Қызғылт сары", "Orange"],
   signin:["Войти","Кіру","Sign in"], signup:["Создать аккаунт","Аккаунт құру","Create account"], logout:["Выйти","Шығу","Sign out"],
   username:["Логин","Логин","Username"], password:["Пароль","Құпиясөз","Password"], password2:["Повторите пароль","Құпиясөзді қайталаңыз","Repeat password"],
   haveAccount:["У меня уже есть аккаунт","Менің аккаунтым бар","I already have an account"], signedAs:["Вы вошли как","Сіз кірдіңіз:","Signed in as"],
@@ -187,6 +198,19 @@ function speak(text) {
 const LEVEL_SIZE = 500;
 const wordsKey = () => user ? "lgi-words:" + user : "lgi-words";
 
+function settings() {
+  const choice = (key, values) => el("div", {className:"actions"}, ...values.map(v => {
+    const button = el("button", {className:look[key] === v ? "chosen" : "", ariaPressed:String(look[key] === v),
+      onclick:() => { setLook({ [key]:v }); settings(); }});
+    if (key === "color") button.append(el("span", {className:"dot " + v}));
+    button.append(t(v));
+    return button;
+  }));
+  show(el("h1", {textContent:t("settings")}),
+    el("div", {className:"card"}, el("h3", {textContent:t("theme")}), choice("theme", THEMES)),
+    el("div", {className:"card"}, el("h3", {textContent:t("color")}), choice("color", COLORS)));
+}
+
 function setUser(name) {
   user = name;
   guestData = {};
@@ -238,7 +262,7 @@ function route() {
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.hash === location.hash || (!a.hash && !location.hash)));
   const set = [...SUBJECTS, GRAMMAR_SET].find(s => s.id === id);
   if (page === "quiz" && set) quiz(set);
-  else ({ ent, languages, english, words, my:mine, lists, tests, login:() => user ? home() : login() }[page] || home)();
+  else ({ ent, languages, english, words, my:mine, lists, tests, settings, login:() => user ? home() : login() }[page] || home)();
 }
 
 // Смена языка начинает текущий тест заново
