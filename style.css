@@ -102,3 +102,7 @@ button.chosen{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
   main{padding:4px 2px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+#back{display:inline-block;margin-top:8px;font-weight:600;text-decoration:none}
+#back[hidden]{display:none}
+.card.empty{opacity:.6}
+select{max-width:100%}

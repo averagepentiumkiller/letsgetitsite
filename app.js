@@ -66,6 +66,13 @@ const UI = {
   sky:["Голубой", "Көгілдір", "Sky"],
   brown:["Коричневый", "Қоңыр", "Brown"],
   gray:["Серый", "Сұр", "Grey"],
+  mandatory:["Обязательные предметы", "Міндетті пәндер", "Mandatory subjects"],
+  profileSubjects:["Профильные предметы", "Бейіндік пәндер", "Profile subjects"],
+  pair:["Пара профильных предметов", "Бейіндік пәндер жұбы", "Profile subject pair"],
+  pickPair:["Выберите пару профильных предметов", "Бейіндік пәндер жұбын таңдаңыз", "Choose your pair of profile subjects"],
+  changePair:["Ваша пара (можно поменять в любой момент):", "Сіздің жұбыңыз (кез келген уақытта өзгертуге болады):", "Your pair (you can change it any time):"],
+  noQuestions:["Вопросов пока нет", "Әзірге сұрақ жоқ", "No questions yet"],
+  entFormat:["На ЕНТ 120 заданий и максимум 140 баллов: обязательные предметы дают 40, каждый профильный 50. Вопросы на сайте учебные.", "ҰБТ-да 120 тапсырма, ең жоғары балл 140: міндетті пәндер 40, әр бейіндік пән 50 балл. Сайттағы сұрақтар оқу үшін.", "The ENT has 120 tasks and 140 points at most: 40 for mandatory subjects and 50 for each profile subject. Questions on this site are for practice."],
   signin:["Войти","Кіру","Sign in"], signup:["Создать аккаунт","Аккаунт құру","Create account"], logout:["Выйти","Шығу","Sign out"],
   username:["Логин","Логин","Username"], password:["Пароль","Құпиясөз","Password"], password2:["Повторите пароль","Құпиясөзді қайталаңыз","Repeat password"],
   haveAccount:["У меня уже есть аккаунт","Менің аккаунтым бар","I already have an account"], signedAs:["Вы вошли как","Сіз кірдіңіз:","Signed in as"],
@@ -127,10 +134,7 @@ const goHome = () => { if (location.hash.length > 1) location.hash = ""; else ro
 
 function home() {
   const minutes = Math.floor(totalSeconds() / 60);
-  const rows = [...SUBJECTS, GRAMMAR_SET].map(s => link("#quiz/" + s.id, "card",
-    el("b", {textContent:tx(s.name)}),
-    el("p", {textContent:s.id in scores ? `${t("best")}: ${scores[s.id]}%` : t("none")}),
-    el("progress", {max:100, value:scores[s.id] || 0})));
+  const pair = chosenPair();
   show(el("h1", {textContent:t("main")}), el("p", {textContent:t("sub")}),
     el("div", {className:"grid"},
       el("div", {className:"card"}, el("h3", {textContent:t("profile")}),
@@ -139,14 +143,14 @@ function home() {
       el("div", {className:"card"}, el("h3", {textContent:t("timeSpent")}),
         el("p", {className:"big", id:"time", textContent:formatTime(minutes)})),
       link("#my", "card", el("h3", {textContent:t("mine")}), el("p", {className:"big", textContent:String(myCards().length)}))),
-    el("h2", {textContent:t("subjects")}), el("div", {className:"grid"}, ...rows),
+    el("h2", {textContent:t("ent")}),
+    el("div", {className:"grid"}, ...[...MANDATORY, ...(pair || [])].map(subjectCard)),
+    ...(pair ? [] : [el("p", {}, link("#ent", "", t("pickPair")))]),
+    el("h2", {textContent:t("languages")}), el("div", {className:"grid"},
+      link("#quiz/grammar", "card", el("b", {textContent:`${t("english")}: ${t("grammar")}`}),
+        el("p", {textContent:"grammar" in scores ? `${t("best")}: ${scores.grammar}%` : t("none")}),
+        el("progress", {max:100, value:scores.grammar || 0}))),
     el("button", {textContent:t("reset"), onclick:() => { scores = {}; save(scoresKey(), scores); syncScores(true); home(); }}));
-}
-
-function ent() {
-  show(el("h1", {textContent:t("ent")}), el("div", {className:"grid"},
-    ...SUBJECTS.map(s => link("#quiz/" + s.id, "card",
-      el("h3", {textContent:tx(s.name)}), el("p", {textContent:s.questions.length + " " + t("questions")})))));
 }
 
 // Новые языки добавляются сюда карточками
@@ -157,11 +161,9 @@ function languages() {
 }
 
 function english() {
+  const item = (hash, title) => link(hash, "card", el("h3", {textContent:t(title)}));
   show(el("h1", {textContent:t("english")}), el("div", {className:"grid"},
-    link("#words", "card", el("h3", {textContent:t("words")})),
-    link("#lists", "card", el("h3", {textContent:t("lists")})),
-    link("#tests", "card", el("h3", {textContent:t("tests")})),
-    link("#quiz/grammar", "card", el("h3", {textContent:t("grammar")}))));
+    item("#words", "words"), item("#my", "mine"), item("#lists", "lists"), item("#tests", "tests"), item("#quiz/grammar", "grammar")));
 }
 
 function quiz(set) {
@@ -265,8 +267,15 @@ function route() {
   // Пока не вошли и не выбрали гостевой режим, видна только страница входа
   const gate = !user && !guest;
   document.body.classList.toggle("gate", gate);
-  if (gate) { login(); return; }
-  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.hash === location.hash || (!a.hash && !location.hash)));
+  if (gate) { document.getElementById("back").hidden = true; login(); return; }
+  // Внутренние страницы подсвечивают свой раздел и получают ссылку назад
+  const inEnglish = ["words", "my", "lists", "tests"].includes(page) || id === "grammar";
+  const parent = inEnglish ? "english" : page === "english" ? "languages" : page === "quiz" ? "ent" : "";
+  const section = inEnglish || page === "english" ? "languages" : page === "quiz" ? "ent" : page;
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.hash.slice(1) === section));
+  const crumb = document.getElementById("back");
+  crumb.hidden = !parent;
+  if (parent) { crumb.href = "#" + parent; crumb.textContent = "← " + t(parent); }
   const set = [...SUBJECTS, GRAMMAR_SET].find(s => s.id === id);
   if (page === "quiz" && set) quiz(set);
   else ({ ent, languages, english, words, my:mine, lists, tests, settings, login:() => user ? home() : login() }[page] || home)();
