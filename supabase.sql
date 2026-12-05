@@ -9,3 +9,6 @@ create policy "own progress" on public.progress
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+-- Мои карточки
+alter table public.progress add column if not exists cards jsonb not null default '{}'::jsonb;

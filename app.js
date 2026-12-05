@@ -7,6 +7,26 @@ const UI = {
   grammar:["Грамматика","Грамматика","Grammar"], flip:["Нажми, чтобы перевернуть","Аудару үшін бас","Tap to flip"],
   best:["Лучший результат","Үздік нәтиже","Best score"], none:["Пока нет результатов","Әзірге нәтиже жоқ","No results yet"],
   reset:["Сбросить","Тазарту","Reset"], soon:["Другие языки — скоро","Басқа тілдер — жақында","More languages coming soon"],
+  level:["Уровень","Деңгей","Level"], prev:["Назад","Артқа","Back"], listen:["🔊 Слушать","🔊 Тыңдау","🔊 Listen"],
+  shuffle:["Перемешать","Араластыру","Shuffle"],
+  noVoice:["Этот браузер не умеет озвучивать слова","Бұл браузер сөздерді дыбыстай алмайды","This browser cannot read words aloud"],
+  mine:["Мои карточки", "Менің карточкаларым", "My cards"],
+  addMine:["＋ В мои", "＋ Өзіме", "＋ Add to mine"],
+  added:["✓ В моих", "✓ Қосылды", "✓ Added"],
+  newCard:["Новая карточка", "Жаңа карточка", "New card"],
+  word:["Слово", "Сөз", "Word"],
+  translation:["Перевод", "Аударма", "Translation"],
+  ipa:["Транскрипция (необязательно)", "Транскрипция (міндетті емес)", "Transcription (optional)"],
+  add:["Добавить", "Қосу", "Add"],
+  exists:["Такая карточка уже есть", "Мұндай карточка бар", "This card already exists"],
+  remove:["Удалить", "Жою", "Delete"],
+  study:["Учить", "Жаттау", "Study"],
+  fromBase:["Добавить из базы", "Базадан қосу", "Add from the word base"],
+  search:["Слово на английском или русском", "Ағылшынша немесе орысша сөз", "Word in English or Russian"],
+  notFound:["Ничего не найдено", "Ештеңе табылмады", "Nothing found"],
+  toList:["К списку", "Тізімге", "Back to list"],
+  synced:["Карточки сохраняются в вашем аккаунте.", "Карточкалар аккаунтыңызда сақталады.", "Cards are saved to your account."],
+  guestCards:["Без входа карточки сохраняются только в этом браузере.", "Кірмесеңіз, карточкалар тек осы браузерде сақталады.", "Without signing in, cards are saved only in this browser."],
   signin:["Войти","Кіру","Sign in"], signup:["Создать аккаунт","Аккаунт құру","Create account"], logout:["Выйти","Шығу","Sign out"],
   username:["Логин","Логин","Username"], password:["Пароль","Құпиясөз","Password"], password2:["Повторите пароль","Құпиясөзді қайталаңыз","Repeat password"],
   haveAccount:["У меня уже есть аккаунт","Менің аккаунтым бар","I already have an account"], signedAs:["Вы вошли как","Сіз кірдіңіз:","Signed in as"],
@@ -58,6 +78,7 @@ function ent() {
 function english() {
   show(el("h1", {textContent:t("english")}), el("div", {className:"grid"},
     link("#words", "card", el("h3", {textContent:t("words")})),
+    link("#my", "card", el("h3", {textContent:t("mine")})),
     link("#quiz/grammar", "card", el("h3", {textContent:t("grammar")}))),
     el("p", {textContent:t("soon")}));
 }
@@ -90,17 +111,61 @@ function quiz(set) {
   step();
 }
 
+// Произношение озвучивает сам браузер, аудиофайлы не нужны
+function speak(text) {
+  const voice = new SpeechSynthesisUtterance(text);
+  voice.lang = "en-US";
+  voice.voice = speechSynthesis.getVoices().find(v => v.lang.replace("_", "-") === "en-US") ?? null;
+  voice.rate = 0.9;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(voice);
+}
+
+const LEVEL_SIZE = 500;
+
 function words() {
-  let i = 0, back = false;
+  const levels = Math.ceil(WORD_BASE.length / LEVEL_SIZE);
+  // Запоминаем уровень и карточку в этом браузере
+  const place = load("lgi-words", { level:0, at:{} });
+  let list, i, back = false;
+  const open = level => {
+    place.level = level;
+    list = WORD_BASE.slice(level * LEVEL_SIZE, (level + 1) * LEVEL_SIZE);
+    i = Math.min(place.at[level] || 0, list.length - 1);
+    back = false;
+    draw();
+  };
+  const move = step => { i = (i + step + list.length) % list.length; back = false; draw(); };
   function draw() {
-    const w = WORDS[i];
-    // В английском интерфейсе показываем перевод на русский и казахский
-    const translation = lang === 0 ? w[1] : lang === 1 ? w[2] : `${w[1]} / ${w[2]}`;
-    show(el("h2", {textContent:t("words")}), el("p", {textContent:`${i + 1} / ${WORDS.length}. ${t("flip")}`}),
-      el("button", {className:"card flash", textContent:back ? translation : w[0], onclick:() => { back = !back; draw(); }}),
-      el("button", {className:"primary", textContent:t("next"), onclick:() => { i = (i + 1) % WORDS.length; back = false; draw(); }}));
+    place.at[place.level] = i;
+    save("lgi-words", place);
+    const [word, ipa, ru] = list[i];
+    // Казахский перевод есть только у слов из data.js
+    const kk = WORDS.find(w => w[0] === word)?.[2];
+    const translation = lang !== 0 && kk ? `${kk} / ${ru}` : ru;
+    const select = el("select", { onchange:e => open(+e.target.value) },
+      ...Array.from({ length:levels }, (_, n) => el("option", { value:n, textContent:`${t("level")} ${n + 1}` })));
+    select.value = place.level;
+    const canSpeak = "speechSynthesis" in window;
+    show(el("h2", {textContent:t("words")}), select,
+      el("p", {textContent:`${i + 1} / ${list.length}. ${t("flip")}`}),
+      el("button", {className:"card flash", onclick:() => { back = !back; draw(); }},
+        el("span", {textContent:back ? translation : word}),
+        ...(back ? [] : [el("small", {textContent:ipa})])),
+      el("div", {className:"actions"},
+        addButton(word, ipa, ru),
+        el("button", {textContent:t("prev"), onclick:() => move(-1)}),
+        canSpeak ? el("button", {textContent:t("listen"), onclick:() => speak(word)}) : el("span", {textContent:t("noVoice")}),
+        el("button", {className:"primary", textContent:t("next"), onclick:() => move(1)}),
+        el("button", {textContent:t("shuffle"), onclick:() => {
+          for (let n = list.length - 1; n > 0; n--) {
+            const m = Math.floor(Math.random() * (n + 1));
+            [list[n], list[m]] = [list[m], list[n]];
+          }
+          i = 0; back = false; draw();
+        }})));
   }
-  draw();
+  open(Math.min(place.level, levels - 1));
 }
 
 function progress() {
@@ -144,6 +209,7 @@ function login(creating = false) {
     if (result.error) { error.textContent = t(result.error); return; }
     setUser(result.name);
     await syncScores();
+  await syncCards();
     location.hash = "progress";
   }}, nameRow, passRow, ...(creating ? [pass2Row] : []), error, submit);
   show(el("h1", {textContent:t(creating ? "signup" : "signin")}), form,
@@ -159,7 +225,7 @@ function route() {
   document.getElementById("account").textContent = user || t("signin");
   const set = [...SUBJECTS, GRAMMAR_SET].find(s => s.id === id);
   if (page === "quiz" && set) quiz(set);
-  else ({ ent, english, words, progress, login:() => login() }[page] || home)();
+  else ({ ent, english, words, progress, my:mine, login:() => login() }[page] || home)();
 }
 
 // Смена языка начинает текущий тест заново
@@ -176,7 +242,8 @@ route();
   if (name === undefined) return;
   if (name !== user) setUser(name);
   await syncScores();
+  await syncCards();
   // Не перерисовываем тест или форму, чтобы не сбить ввод
-  if (!/^#(quiz|words|login)/.test(location.hash)) route();
+  if (!/^#(quiz|words|login|my)/.test(location.hash)) route();
   else document.getElementById("account").textContent = user || t("signin");
 })();

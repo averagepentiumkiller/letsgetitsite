@@ -24,3 +24,9 @@ progress{width:100%}
 .auth label{display:block;margin-bottom:12px}
 .auth input{display:block;width:100%;font:inherit;padding:9px 12px;border:2px solid #d5dbea;border-radius:10px}
 .error{color:#d64545}
+.flash small{display:block;font-size:18px;opacity:.65;margin-top:8px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select{font:inherit;padding:8px 12px;border:2px solid #d5dbea;border-radius:10px;background:var(--card)}
+.fields input{display:block;width:100%;font:inherit;padding:9px 12px;margin-bottom:10px;border:2px solid #d5dbea;border-radius:10px}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #d5dbea;overflow-wrap:anywhere}
+.row button{flex-shrink:0}
