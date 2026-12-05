@@ -23,13 +23,13 @@ function choosePair(pair) {
   syncCards();
 }
 
-// Карточка предмета: с результатом, а если вопросов ещё нет, без перехода
+// Карточка предмета с лучшим результатом
 function subjectCard(id) {
   const set = subjectById(id);
-  if (!set) return el("div", {className:"card empty"}, el("b", {textContent:tx(ENT_NAMES[id])}), el("p", {textContent:t("noQuestions")}));
-  return link("#quiz/" + id, "card", el("b", {textContent:tx(set.name)}),
-    el("p", {textContent:id in scores ? `${t("best")}: ${scores[id]}%` : `${set.questions.length} ${t("questions")}`}),
-    el("progress", {max:100, value:scores[id] || 0}));
+  return link("#subject/" + id, "card" + (set || THEORY[id].length ? "" : " empty"),
+    el("b", {textContent:tx(set?.name ?? ENT_NAMES[id])}),
+    el("p", {textContent:id in scores ? `${t("best")}: ${scores[id]}%` : set ? `${set.questions.length} ${t("questions")}` : t("noQuestions")}),
+    ...(set ? [el("progress", {max:100, value:scores[id] || 0})] : []));
 }
 
 function ent() {
@@ -44,4 +44,25 @@ function ent() {
     el("div", {className:"card"}, el("p", {textContent:t(pair ? "changePair" : "pickPair")}), select),
     ...(pair ? [el("div", {className:"grid"}, ...pair.map(subjectCard))] : []),
     el("p", {textContent:t("entFormat")}));
+}
+
+const subjectName = id => id === "english" ? t("english") : tx(subjectById(id)?.name ?? ENT_NAMES[id]);
+
+// Страница предмета: отдельно теория и отдельно тесты
+function subject(id) {
+  const set = subjectById(id), topics = THEORY[id].length;
+  show(el("h1", {textContent:subjectName(id)}), el("div", {className:"grid"},
+    link("#theory/" + id, "card", el("h3", {textContent:t("theory")}),
+      el("p", {textContent:topics ? `${t("topics")}: ${topics}` : t("noTheory")})),
+    set ? link("#quiz/" + id, "card", el("h3", {textContent:t("checks")}),
+        el("p", {textContent:id in scores ? `${t("best")}: ${scores[id]}%` : `${set.questions.length} ${t("questions")}`}))
+      : el("div", {className:"card empty"}, el("h3", {textContent:t("checks")}), el("p", {textContent:t("noQuestions")}))));
+}
+
+function theory(id) {
+  const topics = THEORY[id];
+  show(el("h1", {textContent:`${subjectName(id)}: ${t("theory")}`}),
+    ...(topics.length ? topics.map(topic => el("details", {className:"card"},
+        el("summary", {textContent:tx(topic.title)}), el("div", {className:"text", textContent:tx(topic.text)})))
+      : [el("div", {className:"card"}, el("p", {textContent:t("noTheory")}))]));
 }

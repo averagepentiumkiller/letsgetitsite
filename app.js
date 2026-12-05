@@ -73,6 +73,12 @@ const UI = {
   changePair:["Ваша пара (можно поменять в любой момент):", "Сіздің жұбыңыз (кез келген уақытта өзгертуге болады):", "Your pair (you can change it any time):"],
   noQuestions:["Вопросов пока нет", "Әзірге сұрақ жоқ", "No questions yet"],
   entFormat:["На ЕНТ 120 заданий и максимум 140 баллов: обязательные предметы дают 40, каждый профильный 50. Вопросы на сайте учебные.", "ҰБТ-да 120 тапсырма, ең жоғары балл 140: міндетті пәндер 40, әр бейіндік пән 50 балл. Сайттағы сұрақтар оқу үшін.", "The ENT has 120 tasks and 140 points at most: 40 for mandatory subjects and 50 for each profile subject. Questions on this site are for practice."],
+  theory:["Теория", "Теория", "Theory"],
+  checks:["Тесты и проверка", "Тесттер мен тексеру", "Tests and practice"],
+  topics:["Тем", "Тақырып", "Topics"],
+  noTheory:["Материал скоро появится", "Материал жақында қосылады", "Material is coming soon"],
+  vocabulary:["Слова и карточки", "Сөздер мен карточкалар", "Words and flashcards"],
+  wordTests:["Тесты по словам", "Сөздер бойынша тесттер", "Word tests"],
   signin:["Войти","Кіру","Sign in"], signup:["Создать аккаунт","Аккаунт құру","Create account"], logout:["Выйти","Шығу","Sign out"],
   username:["Логин","Логин","Username"], password:["Пароль","Құпиясөз","Password"], password2:["Повторите пароль","Құпиясөзді қайталаңыз","Repeat password"],
   haveAccount:["У меня уже есть аккаунт","Менің аккаунтым бар","I already have an account"], signedAs:["Вы вошли как","Сіз кірдіңіз:","Signed in as"],
@@ -162,8 +168,11 @@ function languages() {
 
 function english() {
   const item = (hash, title) => link(hash, "card", el("h3", {textContent:t(title)}));
-  show(el("h1", {textContent:t("english")}), el("div", {className:"grid"},
-    item("#words", "words"), item("#my", "mine"), item("#lists", "lists"), item("#tests", "tests"), item("#quiz/grammar", "grammar")));
+  const group = (title, ...items) => [el("h2", {textContent:t(title)}), el("div", {className:"grid"}, ...items)];
+  show(el("h1", {textContent:t("english")}),
+    el("div", {className:"grid"}, item("#theory/english", "theory")),
+    ...group("checks", item("#tests", "wordTests"), item("#quiz/grammar", "grammar")),
+    ...group("vocabulary", item("#words", "words"), item("#my", "mine"), item("#lists", "lists")));
 }
 
 function quiz(set) {
@@ -269,15 +278,19 @@ function route() {
   document.body.classList.toggle("gate", gate);
   if (gate) { document.getElementById("back").hidden = true; login(); return; }
   // Внутренние страницы подсвечивают свой раздел и получают ссылку назад
-  const inEnglish = ["words", "my", "lists", "tests"].includes(page) || id === "grammar";
-  const parent = inEnglish ? "english" : page === "english" ? "languages" : page === "quiz" ? "ent" : "";
-  const section = inEnglish || page === "english" ? "languages" : page === "quiz" ? "ent" : page;
+  const inEnglish = ["words", "my", "lists", "tests"].includes(page) || id === "grammar" || id === "english";
+  const known = Object.hasOwn(THEORY, id ?? "");
+  const parent = inEnglish ? "english" : page === "english" ? "languages" : page === "subject" ? "ent"
+    : known && (page === "theory" || page === "quiz") ? "subject/" + id : "";
+  const section = inEnglish || page === "english" ? "languages" : ["subject", "theory", "quiz"].includes(page) ? "ent" : page;
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.hash.slice(1) === section));
   const crumb = document.getElementById("back");
   crumb.hidden = !parent;
-  if (parent) { crumb.href = "#" + parent; crumb.textContent = "← " + t(parent); }
+  if (parent) { crumb.href = "#" + parent; crumb.textContent = "← " + (parent.startsWith("subject/") ? subjectName(id) : t(parent)); }
   const set = [...SUBJECTS, GRAMMAR_SET].find(s => s.id === id);
   if (page === "quiz" && set) quiz(set);
+  else if (page === "subject" && known && id !== "english") subject(id);
+  else if (page === "theory" && known) theory(id);
   else ({ ent, languages, english, words, my:mine, lists, tests, settings, login:() => user ? home() : login() }[page] || home)();
 }
 

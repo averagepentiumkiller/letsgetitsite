@@ -106,3 +106,6 @@ button.chosen{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 #back[hidden]{display:none}
 .card.empty{opacity:.6}
 select{max-width:100%}
+summary{font-weight:700;cursor:pointer}
+details.card{margin-top:0}
+.text{white-space:pre-wrap;margin-top:12px;overflow-wrap:anywhere}
