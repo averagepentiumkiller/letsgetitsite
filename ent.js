@@ -63,6 +63,10 @@ function theory(id) {
   const topics = THEORY[id];
   show(el("h1", {textContent:`${subjectName(id)}: ${t("theory")}`}),
     ...(topics.length ? topics.map(topic => el("details", {className:"card"},
-        el("summary", {textContent:tx(topic.title)}), el("div", {className:"text", textContent:tx(topic.text)})))
+        el("summary", {textContent:tx(topic.title)}),
+        ...(topic.cards ? [el("div", {className:"actions more"},
+          el("button", {className:"primary", textContent:t("cardsTitle"), onclick:() => topicCards(topic, () => theory(id))}),
+          el("button", {textContent:t("topicTest"), onclick:() => topicTest(topic, () => theory(id))}))] : []),
+        topic.md ? markdown(topic.md) : el("div", {className:"text", textContent:tx(topic.text)})))
       : [el("div", {className:"card"}, el("p", {textContent:t("noTheory")}))]));
 }
