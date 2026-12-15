@@ -83,6 +83,9 @@ const UI = {
   noTheory:["Материал скоро появится", "Материал жақында қосылады", "Material is coming soon"],
   vocabulary:["Слова и карточки", "Сөздер мен карточкалар", "Words and flashcards"],
   wordTests:["Тесты по словам", "Сөздер бойынша тесттер", "Word tests"],
+  alina:["Алина карточки", "Алина карточкалары", "Alina's cards"],
+  cardsCount:["карточек", "карточка", "cards"],
+  showCards:["Показать все карточки", "Барлық карточканы көрсету", "Show all cards"],
   support:["Поддержка", "Қолдау", "Support"],
   contactSoon:["Скоро добавим", "Жақында қосамыз", "Coming soon"],
   supportText:["Если у вас есть предложения или замечания, возникли вопросы или трудности, свяжитесь с нами.", "Ұсыныстарыңыз не ескертулеріңіз болса, сұрақ немесе қиындық туындаса, бізге хабарласыңыз.", "If you have suggestions or comments, questions or difficulties, please contact us."],
@@ -306,7 +309,7 @@ function route() {
   if (page === "quiz" && set) quiz(set);
   else if (page === "subject" && known && id !== "english") subject(id);
   else if (page === "theory" && known) theory(id);
-  else ({ ent, languages, english, words, my:mine, lists, tests, settings, support, login:() => user ? home() : login() }[page] || home)();
+  else ({ ent, languages, english, words, my:mine, lists, tests, settings, support, alina, login:() => user ? home() : login() }[page] || home)();
 }
 
 // Смена языка начинает текущий тест заново
