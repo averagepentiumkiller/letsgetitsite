@@ -35,7 +35,7 @@ function markdown(source) {
 
 // Карточки темы: случайный порядок, нажатие переворачивает
 function topicCards(topic, exit) {
-  const cards = mix(topic.cards);
+  let cards = mix(topic.cards);
   let i = 0, back = false;
   function draw() {
     const [front, answer] = cards[i];
@@ -47,6 +47,7 @@ function topicCards(topic, exit) {
       el("div", {className:"actions"},
         el("button", {textContent:t("prev"), disabled:!i, onclick:() => move(-1)}),
         el("button", {className:"primary", textContent:t("next"), disabled:i === cards.length - 1, onclick:() => move(1)}),
+        el("button", {textContent:t("shuffle"), onclick:() => { cards = mix(topic.cards); i = 0; back = false; draw(); }}),
         el("button", {textContent:t("close"), onclick:exit})));
   }
   draw();
