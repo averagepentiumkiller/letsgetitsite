@@ -56,7 +56,9 @@ function subject(id) {
       el("p", {textContent:topics ? `${t("topics")}: ${topics}` : t("noTheory")})),
     set ? link("#quiz/" + id, "card", el("h3", {textContent:t("checks")}),
         el("p", {textContent:id in scores ? `${t("best")}: ${scores[id]}%` : `${set.questions.length} ${t("questions")}`}))
-      : el("div", {className:"card empty"}, el("h3", {textContent:t("checks")}), el("p", {textContent:t("noQuestions")}))));
+      : el("div", {className:"card empty"}, el("h3", {textContent:t("checks")}), el("p", {textContent:t("noQuestions")})),
+    ...(id === "geo" ? [link("#geo-prep", "card", el("h3", {textContent:"Подготовка к тесту"}),
+      el("p", {textContent:"Конспект, карточки и тренировочный тест по географии"}))] : [])));
 }
 
 function theory(id) {
