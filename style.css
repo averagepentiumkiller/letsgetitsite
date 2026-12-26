@@ -123,3 +123,8 @@ footer a{font-weight:600}
 .option.chosen{background:var(--soft)}
 select.right{background:var(--ok);border-color:var(--ok-line)}
 select.wrong{background:var(--bad);border-color:var(--bad-line)}
+
+/* Переворот карточки */
+.turn { animation:turn .35s ease-out; }
+@keyframes turn { from { transform:perspective(700px) rotateY(90deg); } }
+@media (prefers-reduced-motion: reduce) { .turn { animation:none; } }

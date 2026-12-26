@@ -300,8 +300,9 @@ function route() {
   const known = Object.hasOwn(THEORY, id ?? "");
   const parent = inEnglish ? "english" : page === "english" ? "languages" : page === "subject" ? "ent"
     : page === "geo-prep" ? "subject/geo"
+    : page === "history-dates" ? "subject/history"
     : known && (page === "theory" || page === "quiz") ? "subject/" + id : "";
-  const section = inEnglish || page === "english" ? "languages" : ["subject", "theory", "quiz", "geo-prep"].includes(page) ? "ent" : page;
+  const section = inEnglish || page === "english" ? "languages" : ["subject", "theory", "quiz", "geo-prep", "history-dates"].includes(page) ? "ent" : page;
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.hash.slice(1) === section));
   const crumb = document.getElementById("back");
   crumb.hidden = !parent;
@@ -311,6 +312,7 @@ function route() {
   else if (page === "subject" && known && id !== "english") subject(id);
   else if (page === "theory" && known) theory(id);
   else if (page === "geo-prep") geoPrep();
+  else if (page === "history-dates") historyDates();
   else ({ ent, languages, english, words, my:mine, lists, tests, settings, support, alina, login:() => user ? home() : login() }[page] || home)();
 }
 

@@ -57,6 +57,8 @@ function subject(id) {
     set ? link("#quiz/" + id, "card", el("h3", {textContent:t("checks")}),
         el("p", {textContent:id in scores ? `${t("best")}: ${scores[id]}%` : `${set.questions.length} ${t("questions")}`}))
       : el("div", {className:"card empty"}, el("h3", {textContent:t("checks")}), el("p", {textContent:t("noQuestions")})),
+    ...(id === "history" ? [link("#history-dates", "card", el("h3", {textContent:tx(HISTORY_TITLE)}),
+      el("p", {textContent:`${HISTORY_DATES.length} ${t("cardsCount")}`}))] : []),
     ...(id === "geo" ? [link("#geo-prep", "card", el("h3", {textContent:"Подготовка к тесту"}),
       el("p", {textContent:"Конспект, карточки и тренировочный тест по географии"}))] : [])));
 }
